@@ -1,7 +1,6 @@
 // app/pinjam/page.tsx - Pinjam + KALENDER CUSTOM REAL-TIME!
-// Tanggal kemarin = KUNCI! Sabtu/Minggu = KUNCI! >60 hari = KUNCI!
-// Dropdown nama + Preview 1 orang + Struk + Anti-offside!
-// FIX: Tulisan "0 / 120 huruf" DIHAPUS! Validasi tetep jalan via error server!
+// FIX TABLET: Mulai/Selesai di <=1024px jadi 1 kolom (ditumpuk), gak jebol lagi!
+// FIX: input time min-width 0 + ikon jam dikecilin + box-sizing border-box!
 
 "use client";
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
@@ -130,14 +129,22 @@ export default function PinjamPage() {
   return (
     <div style={{ width: "100%", maxWidth: "100%", overflowX: "hidden" }}>
       <style>{`
+        * { box-sizing: border-box; }
         .pinjam-wrap { display: grid; grid-template-columns: 1.5fr 0.7fr; gap: 14px; margin-top: 16px; align-items: start; width: 100%; max-width: 100%; }
         .pinjam-dua { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 12px; width: 100%; }
         .pinjam-jam { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 12px; width: 100%; }
-        .pinjam-dua > div, .pinjam-jam > div { min-width: 0; }
+        .pinjam-dua > div, .pinjam-jam > div { min-width: 0; width: 100%; }
         .pinjam-form input, .pinjam-form select { min-width: 0 !important; max-width: 100% !important; }
+        .pinjam-jam input[type="time"] { min-width: 0 !important; width: 100% !important; padding-right: 8px !important; }
+        .pinjam-jam input[type="time"]::-webkit-calendar-picker-indicator { width: 16px; height: 16px; margin-left: 2px; cursor: pointer; opacity: 0.7; }
         .kal-grid { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 5px; }
-        @media (max-width: 900px) { .pinjam-wrap { grid-template-columns: minmax(0,1fr) !important; } }
-        @media (max-width: 480px) { .pinjam-dua, .pinjam-jam { grid-template-columns: minmax(0,1fr) !important; } .pinjam-form { padding: 16px !important; } }
+        /* 👈 FIX TABLET: <=1024px langsung 1 kolom! Biar gak kejepit & gak overflow! */
+        @media (max-width: 1024px) { .pinjam-wrap { grid-template-columns: minmax(0,1fr) !important; } }
+        @media (max-width: 768px) {
+          .pinjam-dua, .pinjam-jam { grid-template-columns: minmax(0,1fr) !important; }
+          .pinjam-form { padding: 16px !important; }
+          .pinjam-jam input[type="time"] { font-size: 16px !important; }
+        }
         @media print { body * { visibility: hidden; } #struk-pinjam, #struk-pinjam * { visibility: visible; } #struk-pinjam { position: absolute; left: 0; top: 0; width: 100%; } .no-print { display: none !important; } }
       `}</style>
 
@@ -195,7 +202,7 @@ export default function PinjamPage() {
                 <select name="peminjam" value={preview.peminjam} onChange={(e) => pilihNama(e.target.value)} style={input}>
                   <option value="">-- Pilih Namamu --</option>
                   {anggotaList.map((a) => (<option key={a.nama.toLowerCase()} value={a.nama}>{a.nama}{a.kelas ? ` • ${a.kelas}` : ""}{a.totalPinjam ? ` • ${a.totalPinjam}x pinjam` : ""}</option>))}
-                  <option value="__LAIN__">✏️ Nama lain / ketik manual...</option>
+                  <option value="__LAIN__">✏ Nama lain / ketik manual...</option>
                 </select>
               ) : (
                 <input name="peminjam" value={preview.peminjam} onChange={(e) => ubah("peminjam", e.target.value)} placeholder="Ketik namamu (3-40 huruf)" style={input} autoFocus />
@@ -208,7 +215,7 @@ export default function PinjamPage() {
               )}
               <div style={{ marginTop: 8, background: "rgba(245,158,11,0.12)", border: "1px solid rgba(245,158,11,0.4)", borderRadius: 12, padding: "10px 12px", fontSize: 12, lineHeight: 1.6 }}>
                 <span style={{ color: "#FDE68A" }}>😕 Namamu belum ada di daftar?</span><br />
-                <Link href="/daftar" style={{ color: "white", fontWeight: 900, textDecoration: "underline" }}>✍️ Belum Register PinjamLab? Daftar di sini →</Link>
+                <Link href="/daftar" style={{ color: "white", fontWeight: 900, textDecoration: "underline" }}>✍ Belum Register PinjamLab? Daftar di sini →</Link>
               </div>
               {namaLain && (<button type="button" onClick={() => { setNamaLain(false); ubah("peminjam", ""); }} style={{ marginTop: 8, background: "transparent", border: "1px solid #7C3AED", color: "#DDD6FE", padding: "7px 12px", borderRadius: 999, fontSize: 12, fontWeight: 800, cursor: "pointer" }}>← Balik ke dropdown</button>)}
             </div>
@@ -223,7 +230,6 @@ export default function PinjamPage() {
           <label style={label}>📝 Keperluan * (5-120 huruf)</label>
           <input name="keperluan" value={preview.keperluan} onChange={(e) => ubah("keperluan", e.target.value)} placeholder="ex: Praktikum Excel" style={input} maxLength={120} />
           {err("keperluan")}
-          {/* 👈 TULISAN "0 / 120 huruf" DI SINI UDAH DIHAPUS! Validasi tetep jalan lewat err() di atas! */}
 
           <label style={label}>📅 Tanggal * — Klik buat buka kalender!</label>
           <input type="hidden" name="tanggal" value={preview.tanggal} />
@@ -284,9 +290,10 @@ export default function PinjamPage() {
           )}
           {err("tanggal")}
 
-          <div className="pinjam-jam">
-            <div><label style={label}>🕐 Mulai *</label><input name="mulai" type="time" value={preview.mulai} onChange={(e) => ubah("mulai", e.target.value)} style={{ ...input, colorScheme: "dark" }} /></div>
-            <div><label style={label}>🕐 Selesai *</label><input name="selesai" type="time" value={preview.selesai} onChange={(e) => ubah("selesai", e.target.value)} style={{ ...input, colorScheme: "dark" }} /></div>
+          {/* 👈 FIX TABLET: Bungkusnya min-width 0 + overflow hidden! */}
+          <div className="pinjam-jam" style={{ minWidth: 0, overflow: "hidden" }}>
+            <div style={{ minWidth: 0 }}><label style={label}>🕐 Mulai *</label><input name="mulai" type="time" value={preview.mulai} onChange={(e) => ubah("mulai", e.target.value)} style={{ ...input, colorScheme: "dark" }} /></div>
+            <div style={{ minWidth: 0 }}><label style={label}>🕐 Selesai *</label><input name="selesai" type="time" value={preview.selesai} onChange={(e) => ubah("selesai", e.target.value)} style={{ ...input, colorScheme: "dark" }} /></div>
           </div>
           {err("jam")}
           <button disabled={sedang} style={{ width: "100%", maxWidth: "100%", marginTop: 20, background: sedang ? "#4C1D95" : "linear-gradient(90deg,#F59E0B,#EC4899,#8B5CF6)", color: "white", border: "none", borderRadius: 999, padding: "15px", fontWeight: 900, cursor: sedang ? "wait" : "pointer", fontSize: 15, boxShadow: "0 10px 30px rgba(236,72,153,0.4)", boxSizing: "border-box" }}>{sedang ? "⏳ Mengirim... Sabar ya!" : "✨ Ajukan Peminjaman →"}</button>
