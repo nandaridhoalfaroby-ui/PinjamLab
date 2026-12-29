@@ -1,4 +1,4 @@
-/* app/globals.css - PinjamLab - VERSI JUARA 1 DUNIA! */
+/* app/globals.css - PinjamLab - VERSI JUARA 1 DUNIA + AMAN DI HP! */
 /* Colorful, anti-white 100%, sangat modern, sangat memukau, */
 /* tata letak sangat rapi, kayak website yang pernah Juara 1 dunia! */
 
@@ -25,6 +25,7 @@
 /* ============ 2. BODY - ANTI-WHITE 100%! ============ */
 html {
   scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
@@ -40,10 +41,21 @@ body {
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
 }
 
 * {
   box-sizing: border-box;
+}
+
+img, video, iframe {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Tabel gede di HP: bisa digeser, gak ngerusak layout */
+table {
+  max-width: 100%;
 }
 
 /* ============ 3. SELEKSI TEKS - PINK! ============ */
@@ -69,13 +81,15 @@ body {
   background: linear-gradient(180deg, #a78bfa, #f472b6, #fbbf24);
 }
 
-/* ============ 5. LINK - HOVER NYALA ============ */
+/* ============ 5. LINK - HOVER NYALA (CUMA DI LAPTOP) ============ */
 a {
   transition: all 0.2s ease;
 }
-a:hover {
-  transform: translateY(-1px);
-  filter: brightness(1.12);
+@media (hover: hover) {
+  a:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.12);
+  }
 }
 
 /* ============ 6. INPUT / SELECT / TEXTAREA - FOKUS NYALA! ============ */
@@ -83,6 +97,7 @@ input,
 select,
 textarea {
   transition: all 0.2s ease;
+  max-width: 100%;
 }
 input:focus,
 select:focus,
@@ -100,17 +115,20 @@ select option {
   color: white;
 }
 
-/* ============ 7. TOMBOL - HOVER NGANGKAT + GLOW ============ */
+/* ============ 7. TOMBOL - HOVER NGANGKAT + GLOW (CUMA DI LAPTOP) ============ */
 button {
   transition: all 0.2s ease;
+  touch-action: manipulation;
 }
-button:hover:not(:disabled) {
-  transform: translateY(-2px) scale(1.01);
-  filter: brightness(1.12);
-  box-shadow: 0 10px 28px rgba(236, 72, 153, 0.35);
+@media (hover: hover) {
+  button:hover:not(:disabled) {
+    transform: translateY(-2px) scale(1.01);
+    filter: brightness(1.12);
+    box-shadow: 0 10px 28px rgba(236, 72, 153, 0.35);
+  }
 }
 button:active:not(:disabled) {
-  transform: translateY(0) scale(0.99);
+  transform: translateY(0) scale(0.97);
 }
 button:disabled {
   opacity: 0.6;
@@ -121,6 +139,7 @@ button:disabled {
 h1, h2, h3, h4 {
   letter-spacing: -0.5px;
   line-height: 1.15;
+  overflow-wrap: break-word;
 }
 
 /* ============ 9. ANIMASI - MELAYANG + MUNCUL ============ */
@@ -142,7 +161,6 @@ h1, h2, h3, h4 {
   50% { opacity: 0.5; }
 }
 
-/* Pakai di komponen kalau mau: className="anim-melayang" dll */
 .anim-melayang {
   animation: melayang 3s ease-in-out infinite;
 }
@@ -157,11 +175,7 @@ h1, h2, h3, h4 {
   animation: kedip 1.4s ease infinite;
 }
 
-/* ============ 10. KARTU - HOVER NGANGKAT ============ */
-/* Semua div yang di dalam grid bakal terasa hidup saat di-hover */
-/* (Gak maksa, cuma nambah efek halus) */
-
-/* ============ 11. KALENDER / DATE / TIME - BIAR GELAP, BUKAN PUTIH! ============ */
+/* ============ 10. KALENDER / DATE / TIME - BIAR GELAP, BUKAN PUTIH! ============ */
 input[type="date"],
 input[type="time"] {
   color-scheme: dark;
@@ -172,7 +186,47 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   cursor: pointer;
 }
 
-/* ============ 12. RESPONSIVE - BIAR DI HP TETEP RAPI! ============ */
+/* Mode Terang: kalender ikut terang biar kebaca */
+[data-tema="terang"] input[type="date"],
+[data-tema="terang"] input[type="time"] {
+  color-scheme: light;
+}
+[data-tema="terang"] select option {
+  background: white;
+  color: #1e3a8a;
+}
+
+/* ============ 11. RESPONSIVE HP - INI YANG PALING PENTING! ============ */
+@media (max-width: 768px) {
+  body {
+    /* FIX: fixed bikin scroll patah di HP */
+    background-attachment: scroll;
+    background-image:
+      radial-gradient(400px 220px at 10% 0%, rgba(124, 58, 237, 0.35), transparent 60%),
+      radial-gradient(350px 220px at 90% 10%, rgba(236, 72, 153, 0.28), transparent 60%),
+      linear-gradient(180deg, #120826, #1e103a);
+  }
+
+  /* FIX: font input minimal 16px biar iPhone GAK auto-zoom */
+  input, select, textarea {
+    font-size: 16px !important;
+  }
+
+  /* Tombol & link minimal 44px biar gampang dipencet jempol */
+  button, a {
+    min-height: 44px;
+  }
+  .bottom-nav a {
+    min-height: 0;
+  }
+
+  /* Scrollbar tipis di HP */
+  ::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+}
+
 @media (max-width: 640px) {
   h1 {
     font-size: 32px !important;
@@ -180,19 +234,35 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   h2 {
     font-size: 24px !important;
   }
+  h3 {
+    font-size: 19px !important;
+  }
 }
 
-/* ============ 13. FOKUS AKSESIBILITAS - BIAR KELIATAN SAAT TAB ============ */
+/* HP kecil banget */
+@media (max-width: 380px) {
+  h1 {
+    font-size: 27px !important;
+  }
+  h2 {
+    font-size: 21px !important;
+  }
+}
+
+/* ============ 12. FOKUS AKSESIBILITAS ============ */
 :focus-visible {
   outline: 2px solid #f472b6;
   outline-offset: 2px;
   border-radius: 8px;
 }
 
-/* ============ 14. PRINT - BIAR KALO DI-PRINT TETEP RAPI ============ */
+/* ============ 13. PRINT ============ */
 @media print {
   body {
     background: white !important;
     color: black !important;
+  }
+  .bottom-nav {
+    display: none !important;
   }
 }

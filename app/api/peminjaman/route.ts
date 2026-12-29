@@ -1,6 +1,4 @@
-// app/api/peminjaman/route.ts - FIX! Jadwal ngambil dari sini!
-// Kemarin: return [] kosong! Sekarang: ambil langsung dari Supabase, sama kayak Admin!
-
+// app/api/peminjaman/route.ts - Jadwal + dropdown nama ngambil dari sini!
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
@@ -13,37 +11,68 @@ function supabase() {
   );
 }
 
+const kepala = { "Cache-Control": "no-store" };
+
 export async function GET() {
   try {
     const sb = supabase();
 
-    // 👈 Coba 1: peminjaman + join ruang (kayak Admin!)
+    // Ambil yang TERBARU dulu (desc) + dibatasi 500,
+    // biar yang kepotong itu data lama, bukan data baru!
     const { data, error } = await sb
       .from("peminjaman")
-      .select("*, ruang:ruang_id (id, nama, lokasi, kapasitas, jenis)")
-      .order("tanggal", { ascending: true })
-      .order("mulai", { ascending: true });
+      .select(
+        "id, peminjam, keperluan, tanggal, mulai, selesai, jumlah_orang, status, alasan_tolak, ruang:ruang_id (nama, lokasi)"
+      )
+      .order("tanggal", { ascending: false })
+      .order("mulai", { ascending: false })
+      .limit(500);
+
+    let baris: any[] = data || [];
 
     if (error) {
-      console.error("API peminjaman error:", error);
-      // 👈 Coba 2: tanpa join, kalau relasi ruang error!
+      console.error("API peminjaman error:", error.message);
+      // Cadangan tanpa join, kalau relasi ruang lagi bermasalah
       const { data: data2, error: err2 } = await sb
         .from("peminjaman")
-        .select("*")
-        .order("tanggal", { ascending: true });
-      if (err2) return NextResponse.json({ peminjaman: [], data: [], error: err2.message }, { status: 500 });
-      return NextResponse.json({ peminjaman: data2 || [], data: data2 || [], total: (data2 || []).length });
+        .select(
+          "id, peminjam, keperluan, tanggal, mulai, selesai, jumlah_orang, status, alasan_tolak, ruang_id"
+        )
+        .order("tanggal", { ascending: false })
+        .limit(500);
+      if (err2) {
+        console.error("API peminjaman cadangan error:", err2.message);
+        return NextResponse.json(
+          { peminjaman: [], total: 0, error: "Gagal memuat jadwal, coba lagi ya!" },
+          { status: 500, headers: kepala }
+        );
+      }
+      baris = data2 || [];
     }
 
-    // 👈 Normalisasi biar frontend gak bingung: ruang bisa object / null!
-    const bersih = (data || []).map((p: any) => ({
-      ...p,
-      // kalau join gagal, ruang jadi null -> ambil dari kolom cadangan
-      ruang: p.ruang || (p.ruang_nama ? { nama: p.ruang_nama, lokasi: p.lokasi || p.ruang_lokasi || "-" } : null),
-    }));
+    const bersih = baris
+      .map((p: any) => ({
+        ...p,
+        ruang:
+          p.ruang ||
+          (p.ruang_nama
+            ? { nama: p.ruang_nama, lokasi: p.lokasi || p.ruang_lokasi || "-" }
+            : null),
+      }))
+      // Balikin urutannya jadi yang paling dekat di atas
+      .sort((a, b) =>
+        `${a.tanggal} ${a.mulai}`.localeCompare(`${b.tanggal} ${b.mulai}`)
+      );
 
-    return NextResponse.json({ peminjaman: bersih, data: bersih, total: bersih.length });
+    return NextResponse.json(
+      { peminjaman: bersih, total: bersih.length },
+      { headers: kepala }
+    );
   } catch (e: any) {
-    return NextResponse.json({ peminjaman: [], data: [], error: String(e?.message || e) }, { status: 500 });
+    console.error("API peminjaman gagal:", e?.message || e);
+    return NextResponse.json(
+      { peminjaman: [], total: 0, error: "Gagal memuat jadwal, coba lagi ya!" },
+      { status: 500, headers: kepala }
+    );
   }
 }

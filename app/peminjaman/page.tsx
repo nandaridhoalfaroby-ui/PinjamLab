@@ -1,9 +1,6 @@
-// app/peminjaman/page.tsx - JADWAL - FIX PAMUNGKAS!
-// Kemarin: fetch /api/peminjaman -> di-block server Vercel -> 0 terus!
-// Sekarang: fetch LANGSUNG ke Supabase dari browser (kayak Admin!) -> PASTI MUNCUL!
-
+// app/peminjaman/page.tsx - JADWAL - LANGSUNG KE SUPABASE + AMAN DI HP!
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
 
@@ -41,11 +38,12 @@ const labelTanggal = (iso: string) => {
 };
 const namaRuang = (p: Item) => p.ruang?.nama || p.ruang_nama || "Ruang";
 const lokasiRuang = (p: Item) => p.ruang?.lokasi || p.lokasi || "-";
+const rapikan = (data: any[]) => (data || []).map((p: any) => ({ ...p, tanggal: normalTanggal(p.tanggal), status: normalStatus(p.status) }));
 
 export default function JadwalPage() {
   const [semua, setSemua] = useState<Item[]>([]);
   const [loading, setLoading] = useState(true);
-  const [debug, setDebug] = useState("");
+  const [galat, setGalat] = useState("");
   const [tab, setTab] = useState<"semua" | "disetujui" | "menunggu" | "ditolak">("semua");
   const [filterWaktu, setFilterWaktu] = useState<"semua" | "hariIni" | "besok" | "mingguIni">("semua");
   const [cari, setCari] = useState("");
@@ -53,35 +51,37 @@ export default function JadwalPage() {
   const hariIni = useMemo(() => { const n = new Date(); n.setHours(0, 0, 0, 0); return n; }, []);
   const hariIniISO = keISO(hariIni);
   const besokISO = keISO(new Date(hariIni.getTime() + 86400000));
+  // Cuma 7 hari ke belakang, biar HP gak muat riwayat setahun!
+  const batasBawah = keISO(new Date(hariIni.getTime() - 7 * 86400000));
 
-  useEffect(() => {
-    const jalan = async () => {
-      // 👈 LANGSUNG KE SUPABASE! GAK LEWAT /api LAGI!
-      const { data, error } = await supabase
+  const ambil = useCallback(async () => {
+    setLoading(true);
+    setGalat("");
+    const { data, error } = await supabase
+      .from("peminjaman")
+      .select("*, ruang:ruang_id (nama, lokasi)")
+      .gte("tanggal", batasBawah)
+      .order("tanggal", { ascending: true })
+      .order("mulai", { ascending: true })
+      .limit(200);
+
+    if (error) {
+      const { data: data2, error: err2 } = await supabase
         .from("peminjaman")
-        .select("*, ruang:ruang_id (nama, lokasi)")
+        .select("*")
+        .gte("tanggal", batasBawah)
         .order("tanggal", { ascending: true })
-        .order("mulai", { ascending: true });
-
-      if (error) {
-        // 👈 Kalau join ruang error, coba tanpa join!
-        setDebug(`Join error: ${error.message} -> coba tanpa join...`);
-        const { data: data2, error: err2 } = await supabase
-          .from("peminjaman")
-          .select("*")
-          .order("tanggal", { ascending: true });
-        if (err2) { setDebug(`GAGAL TOTAL: ${err2.message} | Cek RLS Supabase di bawah!`); setLoading(false); return; }
-        setDebug(`Tanpa join: ${data2?.length || 0} data`);
-        setSemua((data2 || []).map((p: any) => ({ ...p, tanggal: normalTanggal(p.tanggal), status: normalStatus(p.status) })));
-        setLoading(false);
-        return;
-      }
-      setDebug(`Supabase langsung: ${data?.length || 0} data`);
-      setSemua((data || []).map((p: any) => ({ ...p, tanggal: normalTanggal(p.tanggal), status: normalStatus(p.status) })));
+        .limit(200);
+      if (err2) { setGalat("Gagal memuat jadwal. Cek koneksi internetmu ya!"); setLoading(false); return; }
+      setSemua(rapikan(data2 || []));
       setLoading(false);
-    };
-    jalan();
-  }, []);
+      return;
+    }
+    setSemua(rapikan(data || []));
+    setLoading(false);
+  }, [batasBawah]);
+
+  useEffect(() => { ambil(); }, [ambil]);
 
   const hasil = useMemo(() => {
     let list = [...semua];
@@ -94,7 +94,7 @@ export default function JadwalPage() {
     }
     if (cari.trim()) {
       const q = cari.toLowerCase();
-      list = list.filter((p) => String(p.peminjam || "").toLowerCase().includes(q) || namaRuang(p).toLowerCase().includes(q) || String(p.keperluan || "").toLowerCase().includes(q));
+      list = list.filter((p) => String(p.peminjam || "").toLowerCase().includes(q) || namaRuang(p).toLowerCase().includes(q) || String(p.keperluan || "").toLowerCase().includes(q) || String(p.id) === q);
     }
     return list.sort((a, b) => (a.tanggal + a.mulai).localeCompare(b.tanggal + b.mulai));
   }, [semua, tab, filterWaktu, cari, hariIniISO, besokISO, hariIni]);
@@ -117,61 +117,73 @@ export default function JadwalPage() {
     <div style={{ width: "100%", maxWidth: "100%", overflowX: "hidden" }}>
       <style>{`
         .jadwal-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(280px,1fr)); gap: 14px; margin-top: 16px; }
-        @media (max-width: 480px) { .jadwal-grid { grid-template-columns: minmax(0,1fr) !important; } }
+        .jadwal-filter { display: flex; gap: 8px; flex-wrap: wrap; }
+        @media (max-width: 768px) {
+          .jadwal-grid { grid-template-columns: minmax(0,1fr) !important; }
+          .jadwal-hero { padding: 24px 18px !important; }
+          .jadwal-hero-judul { font-size: 29px !important; }
+          .jadwal-hero-tombol a { flex: 1 1 140px; text-align: center; }
+          .jadwal-filter button { flex: 1 1 calc(50% - 8px); }
+          .jadwal-cari { flex: 1 1 100% !important; }
+        }
       `}</style>
 
-      <div style={{ background: "linear-gradient(135deg,#120826,#2E1065,#6D28D9,#DB2777,#F59E0B)", borderRadius: 28, padding: "30px 24px", border: "1px solid rgba(255,255,255,0.25)", boxShadow: "0 20px 60px rgba(109,40,217,0.4)", boxSizing: "border-box" }}>
-        <span style={{ background: "white", color: "#6D28D9", fontSize: 11, fontWeight: 900, padding: "6px 12px", borderRadius: 999 }}>📅 JADWAL • LANGSUNG KE SUPABASE!</span>
-        <h1 style={{ fontSize: 36, fontWeight: 900, lineHeight: 1.05, margin: "14px 0 0", color: "white" }}>
+      <div className="jadwal-hero" style={{ background: "linear-gradient(135deg,#120826,#2E1065,#6D28D9,#DB2777,#F59E0B)", borderRadius: 28, padding: "30px 24px", border: "1px solid rgba(255,255,255,0.25)", boxShadow: "0 20px 60px rgba(109,40,217,0.4)", boxSizing: "border-box" }}>
+        <span style={{ background: "white", color: "#6D28D9", fontSize: 11, fontWeight: 900, padding: "6px 12px", borderRadius: 999 }}>📅 JADWAL PUBLIK</span>
+        <h1 className="jadwal-hero-judul" style={{ fontSize: 36, fontWeight: 900, lineHeight: 1.05, margin: "14px 0 0", color: "white" }}>
           Jadwal Ruang<br />
           <span style={{ background: "linear-gradient(90deg,#FDE68A,#F472B6,#A78BFA)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>Semua Pengajuan!</span>
         </h1>
         <p style={{ color: "#DDD6FE", maxWidth: 640, lineHeight: 1.6 }}>
-          Hari ini: <b style={{ color: "white" }}>{labelTanggal(hariIniISO)}</b> • Nomor 16 yang Menunggu di /cek itu HARUS muncul di sini juga! Klik tab <b style={{ color: "white" }}>⏳ Menunggu</b>!
+          Hari ini: <b style={{ color: "white" }}>{labelTanggal(hariIniISO)}</b> • Cek dulu jadwalnya sebelum pinjam, biar gak bentrok!
         </p>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
-          <Link href="/pinjam" style={{ background: "linear-gradient(90deg,#F59E0B,#EC4899)", color: "white", padding: "11px 20px", borderRadius: 999, fontWeight: 900, textDecoration: "none", fontSize: 13 }}>📝 Pinjam Ruang →</Link>
-          <Link href="/admin" style={{ background: "rgba(0,0,0,0.35)", color: "white", padding: "11px 18px", borderRadius: 999, fontWeight: 800, textDecoration: "none", fontSize: 13, border: "1px solid rgba(255,255,255,0.4)" }}>⚙️ Ke Admin</Link>
-          <Link href="/cek" style={{ background: "rgba(0,0,0,0.35)", color: "white", padding: "11px 18px", borderRadius: 999, fontWeight: 800, textDecoration: "none", fontSize: 13, border: "1px solid rgba(255,255,255,0.4)" }}>🔍 Cek Status Punyaku</Link>
+        <div className="jadwal-hero-tombol" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
+          <Link href="/pinjam" style={{ background: "linear-gradient(90deg,#F59E0B,#EC4899)", color: "white", padding: "12px 20px", borderRadius: 999, fontWeight: 900, textDecoration: "none", fontSize: 13 }}>📝 Pinjam Ruang →</Link>
+          <Link href="/cek" style={{ background: "rgba(0,0,0,0.35)", color: "white", padding: "12px 18px", borderRadius: 999, fontWeight: 800, textDecoration: "none", fontSize: 13, border: "1px solid rgba(255,255,255,0.4)" }}>🔍 Cek Status Punyaku</Link>
+          <button onClick={ambil} disabled={loading} style={{ background: "rgba(0,0,0,0.35)", color: "white", padding: "12px 18px", minHeight: 44, borderRadius: 999, fontWeight: 800, fontSize: 13, border: "1px solid rgba(255,255,255,0.4)", cursor: loading ? "wait" : "pointer" }}>{loading ? "⏳ Memuat..." : "🔄 Refresh"}</button>
         </div>
       </div>
 
-      <div style={{ background: "rgba(34,211,238,0.1)", border: "1px solid rgba(34,211,238,0.4)", borderRadius: 14, padding: "10px 14px", marginTop: 12, fontSize: 12, color: "#A5F3FC", lineHeight: 1.6 }}>
-        🔍 <b style={{ color: "white" }}>Debug:</b> {loading ? "Loading..." : debug}
-        <br />Total: {hitung.semua} • ✅ {hitung.disetujui} • ⏳ {hitung.menunggu} • ❌ {hitung.ditolak} • Harusnya 16 / 11 / 2 / 2 kayak Admin!
-      </div>
+      {galat && (
+        <div style={{ background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.4)", borderRadius: 14, padding: "12px 14px", marginTop: 12, fontSize: 13, color: "#FCA5A5", fontWeight: 700 }}>
+          ⚠ {galat}{" "}
+          <button onClick={ambil} style={{ background: "white", color: "#120826", border: "none", padding: "6px 14px", borderRadius: 999, fontWeight: 900, cursor: "pointer", marginLeft: 6 }}>Coba Lagi</button>
+        </div>
+      )}
 
-      <div style={{ background: "#1E103A", border: "1px solid #7C3AED", borderRadius: 20, padding: 14, marginTop: 14, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        {([
-          ["semua", `📅 Semua (${hitung.semua})`],
-          ["disetujui", `✅ Disetujui (${hitung.disetujui})`],
-          ["menunggu", `⏳ Menunggu (${hitung.menunggu})`],
-          ["ditolak", `❌ Ditolak (${hitung.ditolak})`],
-        ] as const).map(([k, txt]) => (
-          <button key={k} onClick={() => setTab(k)} style={{ background: tab === k ? "linear-gradient(90deg,#F59E0B,#EC4899)" : "rgba(255,255,255,0.08)", border: tab === k ? "none" : "1px solid #7C3AED", color: "white", padding: "9px 14px", borderRadius: 999, fontWeight: 900, fontSize: 12, cursor: "pointer" }}>{txt}</button>
-        ))}
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+      <div style={{ background: "#1E103A", border: "1px solid #7C3AED", borderRadius: 20, padding: 14, marginTop: 14 }}>
+        <div className="jadwal-filter">
+          {([
+            ["semua", `📅 Semua (${hitung.semua})`],
+            ["disetujui", `✅ Disetujui (${hitung.disetujui})`],
+            ["menunggu", `⏳ Menunggu (${hitung.menunggu})`],
+            ["ditolak", `❌ Ditolak (${hitung.ditolak})`],
+          ] as const).map(([k, txt]) => (
+            <button key={k} onClick={() => setTab(k)} style={{ background: tab === k ? "linear-gradient(90deg,#F59E0B,#EC4899)" : "rgba(255,255,255,0.08)", border: tab === k ? "none" : "1px solid #7C3AED", color: "white", padding: "11px 14px", minHeight: 44, borderRadius: 999, fontWeight: 900, fontSize: 12, cursor: "pointer", WebkitTapHighlightColor: "transparent" }}>{txt}</button>
+          ))}
+        </div>
+        <div className="jadwal-filter" style={{ marginTop: 8 }}>
           {([
             ["semua", "Semua Waktu"],
             ["hariIni", "⚡ Hari Ini"],
             ["besok", "🌅 Besok"],
             ["mingguIni", "📆 Minggu Ini"],
           ] as const).map(([k, txt]) => (
-            <button key={k} onClick={() => setFilterWaktu(k)} style={{ background: filterWaktu === k ? "white" : "transparent", color: filterWaktu === k ? "#120826" : "white", border: "1px solid white", padding: "7px 12px", borderRadius: 999, fontWeight: 800, fontSize: 11, cursor: "pointer" }}>{txt}</button>
+            <button key={k} onClick={() => setFilterWaktu(k)} style={{ background: filterWaktu === k ? "white" : "transparent", color: filterWaktu === k ? "#120826" : "white", border: "1px solid white", padding: "10px 12px", minHeight: 44, borderRadius: 999, fontWeight: 800, fontSize: 11, cursor: "pointer", WebkitTapHighlightColor: "transparent" }}>{txt}</button>
           ))}
         </div>
-        <input value={cari} onChange={(e) => setCari(e.target.value)} placeholder="🔍 Cari nama / ruang / keperluan..." style={{ flex: 1, minWidth: 180, padding: 11, borderRadius: 999, border: "1px solid #7C3AED", background: "#120826", color: "white", outline: "none", fontSize: 13 }} />
+        <input className="jadwal-cari" value={cari} onChange={(e) => setCari(e.target.value)} placeholder="🔍 Cari nama / ruang / keperluan / nomor..." style={{ width: "100%", marginTop: 10, padding: 12, minHeight: 48, borderRadius: 999, border: "1px solid #7C3AED", background: "#120826", color: "white", outline: "none", fontSize: 16, boxSizing: "border-box" }} />
       </div>
 
-      {loading && <p style={{ color: "#C4B5FD", marginTop: 16, fontWeight: 700 }}>⏳ Loading jadwal...</p>}
+      {loading && semua.length === 0 && <p style={{ color: "#C4B5FD", marginTop: 16, fontWeight: 700 }}>⏳ Loading jadwal...</p>}
       {!loading && hasil.length === 0 && (
         <div style={{ background: "#1E103A", border: "1px dashed #7C3AED", borderRadius: 24, padding: 28, textAlign: "center", marginTop: 16 }}>
           <div style={{ fontSize: 44 }}>📅</div>
           <b style={{ color: "white", fontSize: 18 }}>Gak Ada Data Buat Filter Ini</b>
-          <p style={{ color: "#C4B5FD", fontSize: 13, lineHeight: 1.6 }}>Liat Debug di atas! Kalau tulisannya GAGAL TOTAL, berarti RLS Supabase nge-block! Jalankan SQL di bawah!</p>
+          <p style={{ color: "#C4B5FD", fontSize: 13, lineHeight: 1.6 }}>Coba reset filternya, atau langsung pinjam ruangnya!</p>
           <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginTop: 12 }}>
-            <button onClick={() => { setTab("semua"); setFilterWaktu("semua"); setCari(""); }} style={{ background: "white", color: "#120826", padding: "11px 18px", borderRadius: 999, fontWeight: 900, border: "none", fontSize: 13, cursor: "pointer" }}>🔄 Reset Filter</button>
-            <Link href="/pinjam" style={{ background: "linear-gradient(90deg,#F59E0B,#EC4899)", color: "white", padding: "11px 20px", borderRadius: 999, fontWeight: 900, textDecoration: "none", fontSize: 13 }}>📝 Pinjam Ruang →</Link>
+            <button onClick={() => { setTab("semua"); setFilterWaktu("semua"); setCari(""); }} style={{ background: "white", color: "#120826", padding: "12px 18px", minHeight: 44, borderRadius: 999, fontWeight: 900, border: "none", fontSize: 13, cursor: "pointer" }}>🔄 Reset Filter</button>
+            <Link href="/pinjam" style={{ background: "linear-gradient(90deg,#F59E0B,#EC4899)", color: "white", padding: "12px 20px", borderRadius: 999, fontWeight: 900, textDecoration: "none", fontSize: 13 }}>📝 Pinjam Ruang →</Link>
           </div>
         </div>
       )}
@@ -180,8 +192,9 @@ export default function JadwalPage() {
         {hasil.map((p) => {
           const st = normalStatus(p.status);
           const b = badge(st);
+          const udahLewat = p.tanggal < hariIniISO;
           return (
-            <div key={p.id} style={{ background: "linear-gradient(135deg,#1E103A,#2E1065)", border: "1px solid #7C3AED", borderRadius: 20, padding: 16, overflowWrap: "anywhere" }}>
+            <div key={p.id} style={{ background: "linear-gradient(135deg,#1E103A,#2E1065)", border: "1px solid #7C3AED", borderRadius: 20, padding: 16, overflowWrap: "anywhere", opacity: udahLewat ? 0.6 : 1 }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
                 <span style={{ background: b.bg, border: `1px solid ${b.border}`, color: b.teks, fontSize: 11, fontWeight: 900, padding: "4px 10px", borderRadius: 999 }}>{b.label}</span>
                 <span style={{ background: "white", color: "#120826", fontSize: 11, fontWeight: 900, padding: "4px 10px", borderRadius: 999 }}>#{p.id}</span>
@@ -192,11 +205,10 @@ export default function JadwalPage() {
                 <div>👤 <b style={{ color: "white" }}>{p.peminjam}</b></div>
                 <div>📝 {p.keperluan}</div>
                 <div>📅 <b style={{ color: "white" }}>{labelTanggal(p.tanggal)}</b> {p.tanggal === hariIniISO && <span style={{ background: "#22C55E", color: "white", fontSize: 10, padding: "2px 8px", borderRadius: 999, fontWeight: 900 }}>HARI INI!</span>}</div>
-                <div>🕐 <b style={{ color: "white" }}>{p.mulai} - {p.selesai}</b></div>
+                <div>🕐 <b style={{ color: "white" }}>{String(p.mulai).slice(0, 5)} - {String(p.selesai).slice(0, 5)}</b></div>
                 <div>👥 <b style={{ color: "white" }}>{p.jumlah_orang} orang</b></div>
                 {st === "ditolak" && p.alasan_tolak && <div>📢 Alasan: <b style={{ color: "#FCA5A5" }}>{p.alasan_tolak}</b></div>}
               </div>
-              <Link href={`/cek?nomor=${p.id}&nama=${encodeURIComponent(p.peminjam)}`} style={{ display: "block", textAlign: "center", marginTop: 10, background: "rgba(255,255,255,0.1)", border: "1px solid #7C3AED", color: "white", padding: "10px", borderRadius: 999, fontWeight: 800, textDecoration: "none", fontSize: 12 }}>🔍 Lihat Detail di /cek →</Link>
             </div>
           );
         })}

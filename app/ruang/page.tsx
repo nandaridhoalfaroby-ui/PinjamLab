@@ -1,4 +1,4 @@
-// app/ruang/page.tsx - Daftar Ruang + GAMBAR UNSPLASH KAYAK EVENTKU! - VERSI JUARA 1 DUNIA!
+// app/ruang/page.tsx - Daftar Ruang + GAMBAR UNSPLASH KAYAK EVENTKU! - VERSI JUARA 1 DUNIA + AMAN DI HP!
 // Colorful, anti-white 100%, sangat modern, sangat memukau,
 // tata letak sangat rapi, kayak website yang pernah Juara 1 dunia!
 
@@ -13,33 +13,30 @@ export default async function DaftarRuang({
   searchParams: Promise<{ jenis?: string }>;
 }) {
   const p = await searchParams;
-  const jenis = p.jenis || "Semua";
+  const jenisMentah = (p.jenis || "").toLowerCase();
+  const jenis = ["lab", "kelas", "aula"].includes(jenisMentah) ? jenisMentah : "Semua";
 
-  // Ambil SEMUA ruang aktif buat hitung jumlah per jenis
   const { data: semua } = await supabasePublik()
     .from("ruang")
     .select("*")
-    .eq("aktif", true);
+    .eq("aktif", true)
+    .order("nama");
   const all = semua || [];
 
   const hitung = (j: string) =>
     j === "Semua" ? all.length : all.filter((x: any) => x.jenis === j).length;
 
-  let q = supabasePublik().from("ruang").select("*").eq("aktif", true);
-  if (jenis !== "Semua") q = q.eq("jenis", jenis);
-  const { data } = await q;
-  const list = data || [];
+  const list = jenis === "Semua" ? all : all.filter((x: any) => x.jenis === jenis);
 
-  // 👈 BARU! KAYAK EVENTKU! GAMBAR LANGSUNG DARI UNSPLASH! GAK PERLU DOWNLOAD!
   const gambarRuang = (jenisR: string, nama: string) => {
     const n = nama.toLowerCase();
-    if (n.includes("komputer")) return "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?q=80&w=1200&auto=format&fit=crop";
-    if (n.includes("ipa")) return "https://images.unsplash.com/photo-1532094349884-543bc11b234d?q=80&w=1200&auto=format&fit=crop";
-    if (n.includes("bahasa")) return "https://images.unsplash.com/photo-1526304640581-d334cdbbf45e?q=80&w=1200&auto=format&fit=crop";
-    if (jenisR === "lab") return "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?q=80&w=1200&auto=format&fit=crop";
-    if (jenisR === "kelas") return "https://images.unsplash.com/photo-1580582932707-520aed937b7b?q=80&w=1200&auto=format&fit=crop";
-    if (jenisR === "aula") return "https://images.unsplash.com/photo-1505373877841-8d25f7d46678?q=80&w=1200&auto=format&fit=crop";
-    return "https://images.unsplash.com/photo-1580582932707-520aed937b7b?q=80&w=1200&auto=format&fit=crop";
+    if (n.includes("komputer")) return "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?q=80&w=800&auto=format&fit=crop";
+    if (n.includes("ipa")) return "https://images.unsplash.com/photo-1532094349884-543bc11b234d?q=80&w=800&auto=format&fit=crop";
+    if (n.includes("bahasa")) return "https://images.unsplash.com/photo-1526304640581-d334cdbbf45e?q=80&w=800&auto=format&fit=crop";
+    if (jenisR === "lab") return "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?q=80&w=800&auto=format&fit=crop";
+    if (jenisR === "kelas") return "https://images.unsplash.com/photo-1580582932707-520aed937b7b?q=80&w=800&auto=format&fit=crop";
+    if (jenisR === "aula") return "https://images.unsplash.com/photo-1505373877841-8d25f7d46678?q=80&w=800&auto=format&fit=crop";
+    return "https://images.unsplash.com/photo-1580582932707-520aed937b7b?q=80&w=800&auto=format&fit=crop";
   };
 
   const iconRuang = (jenisR: string, nama: string) => {
@@ -67,12 +64,23 @@ export default async function DaftarRuang({
 
   return (
     <div>
-      {/* ============ 1. HERO + GAMBAR UNSPLASH! 👈 BARU! ============ */}
+      <style>{`
+        @media (max-width: 768px) {
+          .ruang-hero-isi { padding: 22px 18px !important; }
+          .ruang-hero-judul { font-size: 29px !important; }
+          .ruang-hero-tombol a { flex: 1 1 140px; text-align: center; }
+          .ruang-statistik, .ruang-filter { grid-template-columns: 1fr 1fr !important; }
+          .ruang-grid { grid-template-columns: 1fr !important; }
+          .ruang-cta-judul { font-size: 20px !important; }
+        }
+      `}</style>
+
+      {/* ============ 1. HERO + GAMBAR UNSPLASH! ============ */}
       <div style={{ borderRadius: 28, overflow: "hidden", border: "1px solid rgba(255,255,255,0.25)", boxShadow: "0 20px 60px rgba(109,40,217,0.4)", position: "relative" }}>
-        <img src="https://images.unsplash.com/photo-1505373877841-8d25f7d46678?q=80&w=1600&auto=format&fit=crop" alt="Ruang PinjamLab" style={{ width: "100%", height: 300, objectFit: "cover", display: "block" }} />
-        <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(18,8,38,0.2), rgba(18,8,38,0.92))", display: "flex", flexDirection: "column", justifyContent: "flex-end", padding: "28px 26px" }}>
+        <img src="https://images.unsplash.com/photo-1505373877841-8d25f7d46678?q=80&w=1200&auto=format&fit=crop" alt="Ruang PinjamLab" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+        <div className="ruang-hero-isi" style={{ position: "relative", minHeight: 300, background: "linear-gradient(180deg, rgba(18,8,38,0.2), rgba(18,8,38,0.92))", display: "flex", flexDirection: "column", justifyContent: "flex-end", padding: "28px 26px", boxSizing: "border-box" }}>
           <span style={{ background: "white", color: "#6D28D9", fontSize: 11, fontWeight: 900, padding: "6px 12px", borderRadius: 999, width: "fit-content" }}>🏫 DAFTAR RUANG • {all.length} RUANG AKTIF</span>
-          <h1 style={{ fontSize: 38, fontWeight: 900, lineHeight: 1.05, margin: "14px 0 0", color: "white" }}>
+          <h1 className="ruang-hero-judul" style={{ fontSize: 38, fontWeight: 900, lineHeight: 1.05, margin: "14px 0 0", color: "white" }}>
             Pilih Ruang,
             <br />
             <span style={{ background: "linear-gradient(90deg,#FDE68A,#F472B6,#A78BFA)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
@@ -82,7 +90,7 @@ export default async function DaftarRuang({
           <p style={{ color: "#DDD6FE", maxWidth: 640, lineHeight: 1.6, margin: "10px 0 0" }}>
             Saring jenis di bawah, URL-nya berubah jadi <b style={{ color: "white" }}>/ruang?jenis=lab</b> — sesuai soal! Klik kartu-nya buat liat jadwal + pinjam langsung!
           </p>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 16 }}>
+          <div className="ruang-hero-tombol" style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 16 }}>
             <Link href="/pinjam" style={{ background: "linear-gradient(90deg,#F59E0B,#EC4899)", color: "white", padding: "12px 22px", borderRadius: 999, fontWeight: 900, textDecoration: "none" }}>📝 Pinjam Sekarang →</Link>
             <Link href="/peminjaman" style={{ background: "rgba(0,0,0,0.35)", color: "white", padding: "12px 20px", borderRadius: 999, fontWeight: 800, textDecoration: "none", border: "1px solid rgba(255,255,255,0.4)" }}>📅 Lihat Jadwal</Link>
           </div>
@@ -90,7 +98,7 @@ export default async function DaftarRuang({
       </div>
 
       {/* ============ 2. STATISTIK KECIL ============ */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: 10, marginTop: 14 }}>
+      <div className="ruang-statistik" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: 10, marginTop: 14 }}>
         {[
           ["🏠", `${hitung("Semua")} Ruang`, "Total Aktif", "linear-gradient(135deg,#8B5CF6,#EC4899)"],
           ["🔬", `${hitung("lab")} Lab`, "Lab Komputer, IPA, Bahasa", "linear-gradient(135deg,#F472B6,#A855F7)"],
@@ -109,7 +117,7 @@ export default async function DaftarRuang({
       <div style={{ marginTop: 22 }}>
         <b style={{ color: "white", fontSize: 16 }}>🎯 Saring Jenis Ruang:</b>
         <p style={{ color: "#C4B5FD", fontSize: 13, margin: "4px 0 0" }}>Klik salah satu, halaman langsung berubah + URL-nya berubah!</p>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 10, marginTop: 12 }}>
+        <div className="ruang-filter" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 10, marginTop: 12 }}>
           {filterList.map((f) => {
             const aktif = jenis === f.key;
             return (
@@ -126,6 +134,7 @@ export default async function DaftarRuang({
                   display: "block",
                   boxShadow: aktif ? "0 10px 30px rgba(236,72,153,0.35)" : "none",
                   position: "relative",
+                  WebkitTapHighlightColor: "transparent",
                 }}
               >
                 {aktif && (
@@ -154,7 +163,7 @@ export default async function DaftarRuang({
         </span>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(280px,1fr))", gap: 14, marginTop: 14 }}>
+      <div className="ruang-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(280px,1fr))", gap: 14, marginTop: 14 }}>
         {list.length === 0 ? (
           <div style={{ background: "#1E103A", border: "1px solid #4C1D95", borderRadius: 22, padding: 28, gridColumn: "1 / -1", textAlign: "center" }}>
             <div style={{ fontSize: 40 }}>😢</div>
@@ -165,9 +174,8 @@ export default async function DaftarRuang({
         ) : (
           list.map((r: any) => (
             <div key={r.id} style={{ background: "linear-gradient(180deg,#2E1065,#1E103A)", border: "1px solid #4C1D95", borderRadius: 24, overflow: "hidden", boxShadow: "0 12px 30px rgba(0,0,0,0.25)" }}>
-              {/* 👈 BARU! FOTO UNSPLASH DI ATAS KARTU! KAYAK EVENTKU! */}
               <div style={{ position: "relative" }}>
-                <img src={gambarRuang(r.jenis, r.nama)} alt={r.nama} style={{ width: "100%", height: 170, objectFit: "cover", display: "block" }} />
+                <img src={gambarRuang(r.jenis, r.nama)} alt={r.nama} loading="lazy" style={{ width: "100%", height: 170, objectFit: "cover", display: "block" }} />
                 <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(18,8,38,0.85))", display: "flex", justifyContent: "space-between", alignItems: "flex-end", padding: "12px 14px" }}>
                   <span style={{ fontSize: 28, background: "rgba(0,0,0,0.45)", border: "1px solid rgba(255,255,255,0.4)", width: 48, height: 48, borderRadius: 14, display: "flex", alignItems: "center", justifyContent: "center" }}>
                     {iconRuang(r.jenis, r.nama)}
@@ -205,11 +213,11 @@ export default async function DaftarRuang({
         )}
       </div>
 
-      {/* ============ 5. CTA BAWAH + GAMBAR UNSPLASH! 👈 BARU! ============ */}
+      {/* ============ 5. CTA BAWAH + GAMBAR UNSPLASH! ============ */}
       <div style={{ marginTop: 24, borderRadius: 24, overflow: "hidden", position: "relative", border: "1px solid rgba(255,255,255,0.4)" }}>
-        <img src="https://images.unsplash.com/photo-1517694712202-14dd9538aa97?q=80&w=1600&auto=format&fit=crop" alt="Pinjam Sekarang" style={{ width: "100%", height: 220, objectFit: "cover", display: "block" }} />
-        <div style={{ position: "absolute", inset: 0, background: "linear-gradient(90deg, rgba(245,158,11,0.9), rgba(236,72,153,0.9), rgba(139,92,246,0.9))", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center" }}>
-          <h3 style={{ color: "white", fontSize: 24, fontWeight: 900, margin: 0 }}>Udah Nemu Ruang Favoritmu? 🎯</h3>
+        <img src="https://images.unsplash.com/photo-1517694712202-14dd9538aa97?q=80&w=1200&auto=format&fit=crop" alt="Pinjam Sekarang" loading="lazy" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+        <div style={{ position: "relative", minHeight: 220, background: "linear-gradient(90deg, rgba(245,158,11,0.9), rgba(236,72,153,0.9), rgba(139,92,246,0.9))", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center", boxSizing: "border-box" }}>
+          <h3 className="ruang-cta-judul" style={{ color: "white", fontSize: 24, fontWeight: 900, margin: 0 }}>Udah Nemu Ruang Favoritmu? 🎯</h3>
           <p style={{ color: "white", opacity: 0.95, fontSize: 13 }}>Langsung ajukan sekarang, jangan sampai keburu dipinjam orang lain!</p>
           <Link href="/pinjam" style={{ display: "inline-block", marginTop: 10, background: "#120826", color: "white", padding: "12px 26px", borderRadius: 999, fontWeight: 900, textDecoration: "none" }}>📝 Pinjam Sekarang →</Link>
         </div>
